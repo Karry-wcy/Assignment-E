@@ -1,0 +1,138 @@
+---
+title: "Assignment E"
+format: pdf
+editor: visual
+---
+
+```{r}
+library(tidyr)
+library(stringr)
+library (readr)
+library(dplyr)
+library(data.table)
+library(labelled)
+library(magrittr)
+library(rvest)
+```
+
+##Part 1
+
+####1. Import the dataset into R.
+
+```{r}
+library(tidyverse)
+library(readr)
+library(janitor)
+
+wdbd_raw <- read_csv("WDBD.csv")
+wdbd <- clean_names(wdbd_raw)
+```
+
+####2. Remove metadata rows at the bottom
+
+```{r}
+wdbd <- wdbd %>%
+  filter(!is.na(country_name) & country_name != "Notes")
+```
+
+####3. Reshape the dataset
+
+```{r}
+#Use pivot_longer() to gather year columns into a single Year column.
+wdbd_long <- wdbd %>%
+  pivot_longer(
+    cols = starts_with("x"),
+    names_to = "year_raw",
+    values_to = "value"
+  ) %>%
+  mutate(
+    year = str_extract(year_raw, "\\d{4}"),
+    year = as.integer(year),
+    value = as.numeric(value)
+  ) %>%
+  drop_na(value)
+
+glimpse(wdbd_long)
+write_csv(wdbd_long, "WDBD_tidy_long.csv")
+```
+
+```{r}
+#Use pivot_wider() if you want to restructure Series IDs and Series Names.
+wdbd_wide <- wdbd_long %>%
+  select(country_name, country_code, series_name, year, value) %>%
+  pivot_wider(
+    names_from = series_name,
+    values_from = value
+  )
+
+wdbd_long <- wdbd_long %>%
+  mutate(unit = case_when(
+    str_detect(series_name, "death rate") ~ "per 1,000 people",
+    str_detect(series_name, "Access to clean fuels") ~ "%",
+    TRUE ~ "unknown"
+  ))
+
+glimpse(wdbd_wide)
+write_csv(wdbd_wide, "WDBD_tidy_wide.csv")
+```
+
+####4. Handle Units of Measure
+
+```{r}
+#Load metadata rows separately for units
+description <- read_csv("WDBD.csv", skip = 2982, col_names = TRUE)
+
+#Clean and keep useful columns
+description <- description %>%
+  clean_names() %>%
+  select(code, unit_of_measure = unit_of_measure) %>%
+  drop_na()
+
+#Join units to main dataset by series code
+wdbd_long <- wdbd_long %>%
+  left_join(description, by = c("series_code" = "code"))
+
+#Optional: manually handle unknown or inconsistent units
+wdbd_long <- wdbd_long %>%
+  mutate(unit_of_measure = if_else(is.na(unit_of_measure), "unknown", unit_of_measure))
+
+```
+
+##Part 2
+
+####1. Import the dataset into R
+
+```{r}
+movies_raw <- read_csv("AssignE/movies.csv")
+movies <- clean_names(movies_raw)
+```
+
+####2. Tidy the dataset
+
+```{r}
+movies <- movies %>%
+  mutate(
+    year = str_extract(title, "\\(\\d{4}\\)"),
+    year = str_remove_all(year, "[()]"),
+    title = str_trim(str_remove(title, "\\(\\d{4}\\)"))
+  )
+
+movies_tidy <- movies %>%
+  separate_rows(genres, sep = "\\|")
+```
+
+####3. Explore other tidying needs
+
+```{r}
+movies_tidy %>%
+  summarise(across(everything(), ~ sum(is.na(.))))
+
+movies_tidy <- movies_tidy %>%
+  mutate(genres = if_else(genres == "(no genres listed)" | genres == "", NA, genres))
+
+movies_tidy <- movies_tidy %>%
+  mutate(year = as.integer(year))
+
+glimpse(movies_tidy)
+write_csv(movies_tidy, "movies_tidy.csv")
+```
