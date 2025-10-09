@@ -99,22 +99,21 @@ wdbd_long <- wdbd_long %>%
 ####1. Import the dataset into R
 
 ```{r}
-movies_raw <- read_csv("~/Desktop/AssignmentE/movies.csv")
-movies <- clean_names(movies_raw)
+movies <- read_csv("~/Desktop/AssignmentE/movies.csv")
+head(movies)
 ```
 
 ####2. Tidy the dataset
 
 ```{r}
-movies <- movies %>%
+movies_tidy <- movies %>%
   mutate(
     year = str_extract(title, "\\(\\d{4}\\)"),
     year = str_remove_all(year, "[()]"),
     title = str_trim(str_remove(title, "\\(\\d{4}\\)"))
   )
 
-movies_tidy <- movies %>%
-  separate_rows(genres, sep = "\\|")
+head(movies_tidy)
 ```
 
 ####3. Explore other tidying needs
