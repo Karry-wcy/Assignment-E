@@ -13,6 +13,16 @@ library(data.table)
 library(labelled)
 library(magrittr)
 library(rvest)
+library(tidyverse)
+library(readr)
+library(janitor)
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  message = FALSE,
+  warning = FALSE
+)
 ```
 
 ##Part 1
@@ -20,38 +30,31 @@ library(rvest)
 ####1. Import the dataset into R.
 
 ```{r}
-library(tidyverse)
-library(readr)
-library(janitor)
-
-wdbd_raw <- read_csv("WDBD.csv")
-wdbd <- clean_names(wdbd_raw)
+data <- read.csv("~/Desktop/AssignmentE/WDBD.csv")
+dim(data)
 ```
 
 ####2. Remove metadata rows at the bottom
 
 ```{r}
-wdbd <- wdbd %>%
-  filter(!is.na(country_name) & country_name != "Notes")
+dataset <- read.csv("~/Desktop/AssignmentE/WDBD.csv",nrows= 2976)
+tail(dataset)
 ```
 
 ####3. Reshape the dataset
 
 ```{r}
 #Use pivot_longer() to gather year columns into a single Year column.
-wdbd_long <- wdbd %>%
+wdbd_long <- dataset %>%
   pivot_longer(
-    cols = starts_with("x"),
-    names_to = "year_raw",
+    cols = starts_with("x20"),
+    names_to = "year",
     values_to = "value"
   ) %>%
   mutate(
-    year = str_extract(year_raw, "\\d{4}"),
-    year = as.integer(year),
-    value = as.numeric(value)
-  ) %>%
-  drop_na(value)
-
+    year = readr::parse_number(year)
+  )
+ 
 glimpse(wdbd_long)
 write_csv(wdbd_long, "WDBD_tidy_long.csv")
 ```
@@ -59,20 +62,13 @@ write_csv(wdbd_long, "WDBD_tidy_long.csv")
 ```{r}
 #Use pivot_wider() if you want to restructure Series IDs and Series Names.
 wdbd_wide <- wdbd_long %>%
-  select(country_name, country_code, series_name, year, value) %>%
   pivot_wider(
-    names_from = series_name,
+    id_cols = c(Country.Name, Country.Code, year),
+    names_from = Series.Name,
     values_from = value
   )
 
-wdbd_long <- wdbd_long %>%
-  mutate(unit = case_when(
-    str_detect(series_name, "death rate") ~ "per 1,000 people",
-    str_detect(series_name, "Access to clean fuels") ~ "%",
-    TRUE ~ "unknown"
-  ))
-
-glimpse(wdbd_wide)
+head(wdbd_wide)
 write_csv(wdbd_wide, "WDBD_tidy_wide.csv")
 ```
 
@@ -90,7 +86,7 @@ description <- description %>%
 
 #Join units to main dataset by series code
 wdbd_long <- wdbd_long %>%
-  left_join(description, by = c("series_code" = "code"))
+  left_join(description, by = c("Series.Code" = "code"))
 
 #Optional: manually handle unknown or inconsistent units
 wdbd_long <- wdbd_long %>%
@@ -103,7 +99,7 @@ wdbd_long <- wdbd_long %>%
 ####1. Import the dataset into R
 
 ```{r}
-movies_raw <- read_csv("AssignE/movies.csv")
+movies_raw <- read_csv("~/Desktop/AssignmentE/movies.csv")
 movies <- clean_names(movies_raw)
 ```
 
